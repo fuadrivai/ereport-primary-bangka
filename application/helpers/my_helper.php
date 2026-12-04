@@ -145,6 +145,7 @@ function generate_menu($level, $is_wali = false)
 		$menu .= '
 					<li><a href="' . base_url() . 'home/buzz_report"><i class="pe-7s-notebook"></i><p>LMS Reports</p></a></li>
 					<li><a href="' . base_url() . 'lesson_plan"><i class="pe-7s-magic-wand"></i><p>Lesson Plan Generator <span class="flying-badge">NEW</span></p></a></li>
+					<li><a href="' . base_url() . 'stakeholder_survey"><i class="pe-7s-note2"></i><p>Stakeholder Survey</p></a></li>
 					<li><a href="' . base_url() . 'data_guru"><i class="pe-7s-users"></i><p>Master Teachers</p></a></li>
 					<li><a href="' . base_url() . 'data_siswa"><i class="pe-7s-smile"></i><p>Master Students</p></a></li>
 					<li><a href="' . base_url() . 'data_kelas"><i class="pe-7s-global"></i><p>Master Classes</p></a></li>

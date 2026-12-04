@@ -49,12 +49,12 @@
                                             <?php if ($_th == $sk['ta']) { ?>
                                                 <?php $url = $bool ? "cetak_ikm" : "cetak_sd"; ?>
                                                 <?php if ($tglmid <= $today) { ?>
-                                                    <a href="https://report.mhis.link/bangka/primary/cetak_raport_pts/<?= "mhis/" . $sk['id_siswa'] . "/" . $th['tahun']; ?>" class="btn btn-success btn-sm" target="_blank"><i class="fa fa-print"></i> Midterm Report</a>
+                                                    <a href="<?= base_url('cetak_raport_pts/mhis/' . (int) $sk['id_siswa'] . '/' . rawurlencode($th['tahun'])); ?>" class="btn btn-success btn-sm" target="_blank" rel="noopener noreferrer"><i class="fa fa-print"></i> Midterm Report</a>
                                                 <?php } ?>
                                                 <?php if ($tglfinal <= $today) { ?>
-                                                    <a href="https://report.mhis.link/bangka/primary/cetak_raport/diknas/<?php echo $sk['id_siswa'] . "/" . $th['tahun']; ?>" class="btn btn-success btn-sm" target="_blank"><i class="fa fa-print"></i> Final Report</a>
+                                                    <a href="<?= base_url('cetak_raport/diknas/' . (int) $sk['id_siswa'] . '/' . rawurlencode($th['tahun'])); ?>" class="btn btn-success btn-sm" target="_blank" rel="noopener noreferrer"><i class="fa fa-print"></i> Final Report</a>
                                                     <?php if ($bool) { ?>
-                                                        <a style="<?=$th['tahun'] == 20251?"display:none":""?>" href="https://report.mhis.link/bangka/primary/cetak_raport/cetak_projek/<?= $sk['id_siswa'] . "/" . $th['tahun']; ?>" class="btn btn-success btn-sm" target="_blank"><i class="fa fa-print"></i> Report Project P5</a>
+                                                        <a style="<?=$th['tahun'] == 20251?"display:none":""?>" href="<?= base_url('cetak_raport/cetak_projek/' . (int) $sk['id_siswa'] . '/' . rawurlencode($th['tahun'])); ?>" class="btn btn-success btn-sm" target="_blank" rel="noopener noreferrer"><i class="fa fa-print"></i> Report Project P5</a>
                                                     <?php } ?>
                                                 <?php } ?>
                                             <?php } ?>
