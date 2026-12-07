@@ -765,6 +765,7 @@ public function import_from_agilix($bawa){
                                          AND a.tasm = '".$this->d['tasm']."'")->row_array();
         // 3. CONFIG
         $id_guru_mapel = $this->session->userdata('id_guru_mapel');
+        release_session_lock();
         $tasm = $this->d['tasm'];
         $jenis = 'h';
         $semester = $this->d['semester'];
@@ -1013,6 +1014,7 @@ public function import_from_agilix($bawa){
     }
 public function webhook_grade_created()
 {
+    release_session_lock();
     header('Content-Type: application/json');
     $input = file_get_contents("php://input");
     $json = json_decode($input, true);
@@ -1168,6 +1170,7 @@ private function sync_buzz_assignment_average($id_guru_mapel, $id_mapel, $id_sis
 }
      
 public function create_gradebook_items_in_buzz($bawa) {
+    release_session_lock();
     header('Content-Type: application/json');
     $pc_bawa = explode("-", $bawa);
     $this->load->helper('buzz');
@@ -1379,6 +1382,7 @@ private function buzz_put_xml($token, $xml) {
         $jenis = $this->uri->segment(5);
         
         $id_guru_mapel = $this->session->userdata('id_guru_mapel');
+        release_session_lock();
 
         $list_data = array();
         if ($jenis == "h") {
@@ -1519,6 +1523,7 @@ private function buzz_put_xml($token, $xml) {
         j($d);
     }
     public function simpan_nilai() {
+        release_session_lock();
         $p = $this->input->post();
         $jumlah_sudah = 0;
         $i = 0;

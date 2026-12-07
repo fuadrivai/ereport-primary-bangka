@@ -157,6 +157,7 @@ class Cetak_raport extends CI_Controller
 
     public function cetak($id_siswa, $tasm)
     {
+        release_session_lock();
         ob_start();
         $d = array();
 
@@ -944,6 +945,7 @@ class Cetak_raport extends CI_Controller
     }
     public function cetak_sd($id_siswa, $tasm)
     {
+        release_session_lock();
         ob_start();
         $d = array();
         ini_set('display_errors', 0);
@@ -1807,6 +1809,7 @@ class Cetak_raport extends CI_Controller
     }
     public function cetak_projek($id_siswa, $tasm)
     {
+        release_session_lock();
         ob_start();
         $d = array();
         ini_set('display_errors', 0);
@@ -2071,6 +2074,7 @@ class Cetak_raport extends CI_Controller
     }
     public function cetak_mh($id_siswa, $tasm)
     {
+        release_session_lock();
         ob_start();
         $d = array();
 
@@ -3134,6 +3138,7 @@ class Cetak_raport extends CI_Controller
     public function index()
     {
 
+        release_session_lock();
         $wali = $this->session->userdata($this->sespre . "walikelas");
 
         $this->d['siswa_kelas'] = $this->db->query("SELECT 
@@ -3374,12 +3379,14 @@ class Cetak_raport extends CI_Controller
 
     public function kunci_rapor($id_siswa, $tasm)
     {
+        release_session_lock();
         $this->_process_kunci_rapor($id_siswa, $tasm);
         redirect('cetak_raport');
     }
 
     public function bulk_kunci_rapor($id_kelas, $tasm)
     {
+        release_session_lock();
         set_time_limit(0);
         $ta = substr($tasm, 0, 4);
 
