@@ -6,6 +6,7 @@ $year_start = substr($tahun['tahun'], 0, 4);
 $semester = substr($tahun['tahun'], -1);
 $academic_year = $year_start . '/' . ((int) $year_start + 1);
 $old_answers = is_array($old_answers) ? $old_answers : array();
+$old_comments = isset($old_comments) && is_array($old_comments) ? $old_comments : array();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -1034,6 +1035,25 @@ $old_answers = is_array($old_answers) ? $old_answers : array();
             </label>
             <?php endforeach; ?>
           </div>
+          <?php if (!empty($question['comment_prompt'])): ?>
+          <div class="matrix-comment">
+            <label for="q<?= (int) $question['id']; ?>-reason">
+              <?= $escape($question['comment_prompt']); ?>
+              <?php if (!empty($question['comment_prompt_indonesian'])): ?>
+              <small class="indonesian-copy"><?= $escape($question['comment_prompt_indonesian']); ?></small>
+              <?php endif; ?>
+              <small class="optional">Optional</small>
+            </label>
+            <textarea id="q<?= (int) $question['id']; ?>-reason"
+              name="comments[<?= (int) $question['id']; ?>]" rows="4"
+              placeholder="Share the reason for your choice..."
+              <?= !empty($question['max_length']) ? 'maxlength="' . (int) $question['max_length'] . '"' : ''; ?>><?= $escape(isset($old_comments[$question['id']]) ? $old_comments[$question['id']] : ''); ?></textarea>
+            <?php if (!empty($question['max_length'])): ?>
+            <div class="character-count"><span data-character-count>0</span> / <?= (int) $question['max_length']; ?>
+              characters</div>
+            <?php endif; ?>
+          </div>
+          <?php endif; ?>
 
           <?php else: ?>
           <?php $answer = isset($old_answers[$question['id']]) ? $old_answers[$question['id']] : ''; ?>

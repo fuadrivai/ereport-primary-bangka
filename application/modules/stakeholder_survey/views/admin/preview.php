@@ -297,6 +297,16 @@
               </label>
             <?php endforeach; ?>
           </div>
+          <?php if (!empty($question['comment_prompt'])): ?>
+            <div class="preview-target">
+              <strong><?= htmlspecialchars($question['comment_prompt'], ENT_QUOTES, 'UTF-8'); ?></strong>
+              <?php if (!empty($question['comment_prompt_indonesian'])): ?>
+                <br><em><?= htmlspecialchars($question['comment_prompt_indonesian'], ENT_QUOTES, 'UTF-8'); ?></em>
+              <?php endif; ?>
+              <textarea class="form-control preview-essay" disabled
+                <?= !empty($question['max_length']) ? 'maxlength="' . (int) $question['max_length'] . '"' : ''; ?>></textarea>
+            </div>
+          <?php endif; ?>
         <?php else: ?>
           <textarea class="form-control preview-essay" disabled maxlength="<?= (int) $question['max_length']; ?>" placeholder="Essay response"></textarea>
         <?php endif; ?>
