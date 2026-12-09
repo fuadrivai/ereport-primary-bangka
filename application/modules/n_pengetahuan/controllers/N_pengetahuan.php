@@ -902,6 +902,23 @@ public function import_from_agilix($bawa){
 
 // 6. PROSES IMPORT NILAI
     $successCount = 0;
+    $normalizeStudentName = function ($name) {
+        $name = preg_replace('/\p{Cf}/u', '', trim((string)$name));
+        $name = preg_replace('/[\p{Z}\s]+/u', ' ', $name);
+        $name = trim($name);
+
+        return function_exists('mb_strtolower')
+            ? mb_strtolower($name, 'UTF-8')
+            : strtolower($name);
+    };
+    $studentsByNormalizedName = [];
+    foreach ($q_siswa_kelas as $student) {
+        $normalizedName = $normalizeStudentName($student['nmsiswa']);
+        if ($normalizedName !== '') {
+            $studentsByNormalizedName[$normalizedName][] = $student['id_siswa'];
+        }
+    }
+
     foreach ($xmlGradebook->enrollments->enrollment as $enrollment) {
         $firstname = trim((string)$enrollment->user['firstname']);
         $lastname  = trim((string)$enrollment->user['lastname']);
@@ -909,9 +926,16 @@ public function import_from_agilix($bawa){
 
         // Cari ID Siswa di DB Lokal
         $siswa = $this->db->query("SELECT id FROM m_siswa WHERE nama = ? ORDER BY id DESC LIMIT 1", [$fullname])->row();
-        if (!$siswa) continue;
-
-        $id_siswa = $siswa->id;
+        if ($siswa) {
+            $id_siswa = $siswa->id;
+        } else {
+            $normalizedName = $normalizeStudentName($fullname);
+            $matchingStudents = $studentsByNormalizedName[$normalizedName] ?? [];
+            if (count($matchingStudents) !== 1) {
+                continue;
+            }
+            $id_siswa = $matchingStudents[0];
+        }
 
         $midtermScore = null;
         $finalScore = null;
@@ -961,6 +985,16 @@ public function import_from_agilix($bawa){
                         if ($kd) {
                             $this->db->query("REPLACE INTO t_nilai (id_guru_mapel, tasm, jenis, id_mapel_kd, id_siswa, nilai)
                                               VALUES (?, ?, 'h', ?, ?, ?)", [$id_guru_mapel, $tasm, $kd->id, $id_siswa, $nilai]);
+                        } else {
+                            $this->save_buzz_assignment_score(
+                                $id_guru_mapel,
+                                $id_siswa,
+                                $tasm,
+                                $itemId,
+                                $title,
+                                $achieved,
+                                $possible
+                            );
                         }
                     }
                     $successCount++;
