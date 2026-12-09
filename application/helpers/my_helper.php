@@ -698,9 +698,34 @@ function get_kategori_penilaian_mapel($id_or_code_or_name, $force_refresh = fals
 	return $classify('', $value);
 }
 
+function get_no_exam_grades()
+{
+	if (function_exists('get_instance')) {
+		$CI = &get_instance();
+		if (isset($CI->config)) {
+			$grades = $CI->config->item('no_exam_grades');
+			if (is_array($grades)) {
+				return array_values(array_unique(array_map('strval', $grades)));
+			}
+			if ((bool)$CI->config->item('grade_1_2_no_exam')) {
+				return array('1', '2');
+			}
+		}
+	}
+	return array();
+}
+
+function is_no_exam_grade($tingkat)
+{
+	if ($tingkat === null || $tingkat === '') {
+		return false;
+	}
+	return in_array((string)$tingkat, get_no_exam_grades(), true);
+}
+
 function get_bobot_penilaian_sop($kategori, $semester = 1, $is_pts = false, $tingkat = null)
 {
-	if ($tingkat !== null && in_array((string)$tingkat, array('1', '2'), true)) {
+	if (is_no_exam_grade($tingkat)) {
 		return array('ut' => 60, 'buzz' => 10, 'mid' => 0, 'final' => 0, 'perf' => 30);
 	}
 
@@ -776,9 +801,9 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 	$val_p = (float)(isset($components['p']) ? $components['p'] : (isset($components['perf']) ? $components['perf'] : 0));
 	$has_buzz = isset($components['has_buzz']) ? (bool)$components['has_buzz'] : ($val_b > 0);
 	$kategori = get_kategori_penilaian_mapel($id_or_code_or_name);
-	$is_grade_1_2 = ($tingkat !== null && in_array((string)$tingkat, array('1', '2'), true));
+	$is_no_exam_grade = is_no_exam_grade($tingkat);
 
-	if ($is_grade_1_2) {
+	if ($is_no_exam_grade) {
 		if ($val_p <= 0) {
 			$val_p = $val_t > 0 ? $val_t : ($val_a > 0 ? $val_a : 0);
 		}
@@ -902,7 +927,7 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 		if ($bobot['buzz'] > 0 && ($has_buzz || $val_b > 0)) $terms[] = '(' . $bobot['buzz'] . '% x ' . round($val_b, 1) . ')';
 		if ($bobot['mid'] > 0) $terms[] = '(' . $bobot['mid'] . '% x ' . round($val_t, 1) . ')';
 		if ($bobot['final'] > 0) $terms[] = '(' . $bobot['final'] . '% x ' . round($val_a, 1) . ')';
-		if ($bobot['perf'] > 0 && ($kategori === 'without_written' || $is_grade_1_2 || $val_p > 0)) $terms[] = '(' . $bobot['perf'] . '% x ' . round($val_p, 1) . ')';
+		if ($bobot['perf'] > 0 && ($kategori === 'without_written' || $is_no_exam_grade || $val_p > 0)) $terms[] = '(' . $bobot['perf'] . '% x ' . round($val_p, 1) . ')';
 	}
 
 	if (empty($terms)) {
@@ -926,8 +951,8 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 		}
 	}
 
-	if ($is_grade_1_2) {
-		$label = 'Grade 1 & 2 No Mid/Final Exam (UT 60%, Performance 30%, Buzz 10%)';
+	if ($is_no_exam_grade) {
+		$label = 'Grade ' . $tingkat . ' No Mid/Final Exam (UT 60%, Performance 30%, Buzz 10%)';
 	}
 
 	return array(
@@ -939,8 +964,8 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 		'komponen' => array(
 			'ut' => round($val_h, 1),
 			'buzz' => round($val_b, 1),
-			'mid' => round($is_grade_1_2 ? $input_val_t : $val_t, 1),
-			'final' => round($is_grade_1_2 ? $input_val_a : $val_a, 1),
+			'mid' => round($is_no_exam_grade ? $input_val_t : $val_t, 1),
+			'final' => round($is_no_exam_grade ? $input_val_a : $val_a, 1),
 			'perf' => round($val_p, 1)
 		),
 		'raw' => $raw,
