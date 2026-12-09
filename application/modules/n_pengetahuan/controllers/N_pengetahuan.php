@@ -932,19 +932,28 @@ public function import_from_agilix($bawa){
                     continue;
                 }
 
+                $nilai = ($achieved !== '') ? floatval($achieved) : 0;
+                if ($title === 'Midterm Score') {
+                    $midtermScore = $nilai;
+                    $successCount++;
+                    continue;
+                } elseif ($title === 'Final Score' || $title === 'End-of-Year Score') {
+                    $finalScore = $nilai;
+                    $successCount++;
+                    continue;
+                } elseif ($title === 'Alternative Assessment') {
+                    $alternativeScore = $nilai;
+                    $successCount++;
+                    continue;
+                } elseif ($title === 'Practical Test Score' || $title === 'Practical Test' || $title === 'Performance Task') {
+                    $practicalScore = $nilai;
+                    $successCount++;
+                    continue;
+                }
+
                 $isKnowledgeItem = ($knowledgeFolderId && $parentId === $knowledgeFolderId);
                 if ($isKnowledgeItem) {
-                    $nilai = ($achieved !== '') ? floatval($achieved) : 0;
-
-                    if ($title === 'Midterm Score') {
-                        $midtermScore = $nilai;
-                    } elseif ($title === 'Final Score' || $title === 'End-of-Year Score') {
-                        $finalScore = $nilai;
-                    } elseif ($title === 'Alternative Assessment') {
-                        $alternativeScore = $nilai;
-                    } elseif ($title === 'Practical Test Score' || $title === 'Practical Test' || $title === 'Performance Task') {
-                        $practicalScore = $nilai;
-                    } elseif ($achieved !== '') {
+                    if ($achieved !== '') {
                         // Cari KD berdasarkan Title di tabel t_mapel_kd
                         $kd = $this->db->query("SELECT id FROM t_mapel_kd WHERE no_kd = ? AND id_mapel = ? AND tingkat = ? AND semester = ? AND jenis = 'P'", 
                                                [$title, $id_mapel, $tingkat, $semester])->row();
