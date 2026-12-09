@@ -1186,8 +1186,27 @@ private function save_buzz_assignment_score($id_guru_mapel, $id_siswa, $tasm, $i
         return;
     }
 
+    if ($achieved === null || trim((string)$achieved) === '' || !is_numeric($achieved)) {
+        $this->db->query(
+            "DELETE FROM t_nilai_buzz_detail
+             WHERE id_guru_mapel = ? AND id_siswa = ? AND tasm = ? AND item_id = ?",
+            [$id_guru_mapel, $id_siswa, $tasm, $item_id]
+        );
+        return;
+    }
+
     $possible_value = (is_numeric($possible) && (float)$possible > 0) ? (float)$possible : 100;
     $score = round(((float)$achieved / $possible_value) * 100, 2);
+
+    // Exclude empty or 0 scores because Agilix Buzz defaults ungraded/unsubmitted items to 0.
+    if ($score <= 0) {
+        $this->db->query(
+            "DELETE FROM t_nilai_buzz_detail
+             WHERE id_guru_mapel = ? AND id_siswa = ? AND tasm = ? AND item_id = ?",
+            [$id_guru_mapel, $id_siswa, $tasm, $item_id]
+        );
+        return;
+    }
 
     $this->db->query(
         "REPLACE INTO t_nilai_buzz_detail (id_guru_mapel, id_siswa, tasm, item_id, item_title, nilai)
@@ -1201,15 +1220,21 @@ private function sync_buzz_assignment_average($id_guru_mapel, $id_mapel, $id_sis
     $avg_buzz = $this->db->query(
         "SELECT ROUND(AVG(nilai)) AS avg_val
          FROM t_nilai_buzz_detail
-         WHERE id_guru_mapel = ? AND id_siswa = ? AND tasm = ?",
+         WHERE id_guru_mapel = ? AND id_siswa = ? AND tasm = ? AND nilai > 0",
         [$id_guru_mapel, $id_siswa, $tasm]
     )->row();
 
-    if ($avg_buzz && $avg_buzz->avg_val !== null) {
+    if ($avg_buzz && $avg_buzz->avg_val !== null && (float)$avg_buzz->avg_val > 0) {
         $this->db->query(
             "REPLACE INTO t_nilai (id_guru_mapel, tasm, jenis, id_mapel_kd, id_siswa, nilai)
              VALUES (?, ?, 'b', ?, ?, ?)",
             [$id_guru_mapel, $tasm, $id_mapel, $id_siswa, $avg_buzz->avg_val]
+        );
+    } else {
+        $this->db->query(
+            "DELETE FROM t_nilai
+             WHERE id_guru_mapel = ? AND tasm = ? AND jenis = 'b' AND id_mapel_kd = ? AND id_siswa = ?",
+            [$id_guru_mapel, $tasm, $id_mapel, $id_siswa]
         );
     }
 }

@@ -534,6 +534,38 @@ function get_nilai_sub($table, $id_siswa, $tasm)
 function get_nilai_uts($table, $id_siswa, $tasm, $mid = false)
 {
 	$CI2 = &get_instance();
+	static $has_buzz_detail_table = null;
+	if ($has_buzz_detail_table === null) {
+		$has_buzz_detail_table = $CI2->db->table_exists('t_nilai_buzz_detail');
+	}
+
+	if ($table === 't_nilai' && $has_buzz_detail_table) {
+		$ambil_uts = $CI2->db->query("SELECT
+                        c.id idmapel, c.kkm, c.lang, a.tasm, c.kd_singkat, a.jenis, a.catatan,
+                        CASE
+                            WHEN a.jenis = 'b' AND buzz.cnt > 0 THEN COALESCE(buzz.avg_val, 0)
+                            ELSE a.nilai
+                        END AS nilai
+                        FROM $table a
+                        INNER JOIN t_guru_mapel b ON a.id_guru_mapel = b.id
+                        INNER JOIN m_mapel c ON b.id_mapel = c.id
+                        LEFT JOIN (
+                            SELECT id_guru_mapel, id_siswa, tasm,
+                                   COUNT(*) AS cnt,
+                                   ROUND(AVG(CASE WHEN nilai > 0 THEN nilai END)) AS avg_val
+                            FROM t_nilai_buzz_detail
+                            WHERE id_siswa = ? AND tasm = ?
+                            GROUP BY id_guru_mapel, id_siswa, tasm
+                        ) buzz ON a.jenis = 'b'
+                              AND buzz.id_guru_mapel = a.id_guru_mapel
+                              AND buzz.id_siswa = a.id_siswa
+                              AND buzz.tasm = a.tasm
+                        WHERE a.jenis IN ('t', 'a', 'p', 'b', 'c')
+                        AND a.id_siswa = ?
+                        AND a.tasm = ?", array($id_siswa, $tasm, $id_siswa, $tasm))->result_array();
+		return $ambil_uts;
+	}
+
 	$ambil_uts = $CI2->db->query("SELECT
                         c.id idmapel, c.kkm, c.lang, a.tasm, c.kd_singkat, a.jenis, a.catatan, a.nilai
                         FROM $table a
@@ -793,13 +825,27 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 		$val_h = (float)$raw_h;
 	}
 
-	$val_b = (float)(isset($components['b']) ? $components['b'] : (isset($components['buzz']) ? $components['buzz'] : 0));
+	$raw_b = isset($components['b']) ? $components['b'] : (isset($components['buzz']) ? $components['buzz'] : 0);
+	$val_b = 0;
+	if (is_array($raw_b)) {
+		$sum_b = 0;
+		$count_b = 0;
+		foreach ($raw_b as $item) {
+			if (is_numeric($item) && (float)$item > 0) {
+				$sum_b += (float)$item;
+				$count_b++;
+			}
+		}
+		$val_b = $count_b > 0 ? $sum_b / $count_b : 0;
+	} elseif (is_numeric($raw_b) && (float)$raw_b > 0) {
+		$val_b = (float)$raw_b;
+	}
 	$val_t = (float)(isset($components['t']) ? $components['t'] : (isset($components['mid']) ? $components['mid'] : 0));
 	$val_a = (float)(isset($components['a']) ? $components['a'] : (isset($components['final']) ? $components['final'] : 0));
 	$input_val_t = $val_t;
 	$input_val_a = $val_a;
 	$val_p = (float)(isset($components['p']) ? $components['p'] : (isset($components['perf']) ? $components['perf'] : 0));
-	$has_buzz = isset($components['has_buzz']) ? (bool)$components['has_buzz'] : ($val_b > 0);
+	$has_buzz = ($val_b > 0);
 	$kategori = get_kategori_penilaian_mapel($id_or_code_or_name);
 	$is_no_exam_grade = is_no_exam_grade($tingkat);
 
