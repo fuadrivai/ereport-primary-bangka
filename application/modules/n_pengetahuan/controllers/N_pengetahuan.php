@@ -863,7 +863,9 @@ public function import_from_agilix($bawa){
 
         $xmlManifest = @simplexml_load_string($manifestResponse);
         $knowledgeFolderId = null;
-        $targetFolderName = ($semester == 2) ? 'Knowledge 2' : 'Knowledge';
+        $targetFolderNames = ($semester == 2)
+            ? ['Knowledge 2', 'Knowledge']
+            : ['Knowledge 1', 'Knowledge'];
 
         if ($xmlManifest) {
             $eReportItem = null;
@@ -889,7 +891,7 @@ public function import_from_agilix($bawa){
                 }
                 while (!empty($stack)) {
                     $item = array_pop($stack);
-                    if ((string)$item->data->title === $targetFolderName) {
+                    if (in_array((string)$item->data->title, $targetFolderNames, true)) {
                         $knowledgeFolderId = (string)$item['id'];
                         break;
                     }

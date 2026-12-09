@@ -771,6 +771,8 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 	$val_b = (float)(isset($components['b']) ? $components['b'] : (isset($components['buzz']) ? $components['buzz'] : 0));
 	$val_t = (float)(isset($components['t']) ? $components['t'] : (isset($components['mid']) ? $components['mid'] : 0));
 	$val_a = (float)(isset($components['a']) ? $components['a'] : (isset($components['final']) ? $components['final'] : 0));
+	$input_val_t = $val_t;
+	$input_val_a = $val_a;
 	$val_p = (float)(isset($components['p']) ? $components['p'] : (isset($components['perf']) ? $components['perf'] : 0));
 	$has_buzz = isset($components['has_buzz']) ? (bool)$components['has_buzz'] : ($val_b > 0);
 	$kategori = get_kategori_penilaian_mapel($id_or_code_or_name);
@@ -825,7 +827,7 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 			'kategori_label' => $kategori_labels[$kategori],
 			'bobot' => array('internal' => 40, 'thesis' => 20, 'final' => 40),
 			'total_bobot_aktif' => 100,
-			'komponen' => array('ut' => round($val_h, 1), 'buzz' => round($val_b, 1), 'mid' => round($val_t, 1), 'final' => round($val_a, 1), 'perf' => round($val_p, 1), 'thesis' => round($val_thesis, 1)),
+			'komponen' => array('ut' => round($val_h, 1), 'buzz' => round($val_b, 1), 'mid' => round($input_val_t, 1), 'final' => round($input_val_a, 1), 'perf' => round($val_p, 1), 'thesis' => round($val_thesis, 1)),
 			'raw' => $raw,
 			'langkah_hitung' => '(Internal 40% x ' . round($internal_weight > 0 ? $internal_score / $internal_weight : 0, 1) . ') + (Thesis 20% x ' . round($val_thesis, 1) . ') + (Final/Mock 40% x ' . round($val_a, 1) . ') = ' . round($raw, 2) . ' ~= ' . $nilai_akhir,
 			'rumus_dasar' => 'Internal: 40% | Thesis: 20% | Mock 3 / Final: 40%',
@@ -915,11 +917,6 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 				? 'Mid-Term (PTS) dynamic weighting: Active divisor weight is ' . $total_weight . '%.'
 				: 'Dynamic weighting: Active weight total is ' . $total_weight . '%.';
 		}
-		if ($is_grade_1_2) {
-			$label = 'Grade 1 & 2 No Mid/Final Exam (UT 60%, Performance 30%, Buzz 10%)';
-		} else {
-			$label = $kategori_labels[$kategori];
-		}
 	}
 
 	$base_weights = array();
@@ -929,13 +926,23 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 		}
 	}
 
+	if ($is_grade_1_2) {
+		$label = 'Grade 1 & 2 No Mid/Final Exam (UT 60%, Performance 30%, Buzz 10%)';
+	}
+
 	return array(
 		'nilai_akhir' => $nilai_akhir,
 		'kategori' => $kategori,
 		'kategori_label' => isset($label) ? $label : $kategori_labels[$kategori],
 		'bobot' => $bobot,
 		'total_bobot_aktif' => $total_weight,
-		'komponen' => array('ut' => round($val_h, 1), 'buzz' => round($val_b, 1), 'mid' => round($val_t, 1), 'final' => round($val_a, 1), 'perf' => round($val_p, 1)),
+		'komponen' => array(
+			'ut' => round($val_h, 1),
+			'buzz' => round($val_b, 1),
+			'mid' => round($is_grade_1_2 ? $input_val_t : $val_t, 1),
+			'final' => round($is_grade_1_2 ? $input_val_a : $val_a, 1),
+			'perf' => round($val_p, 1)
+		),
 		'raw' => $raw,
 		'langkah_hitung' => $step,
 		'rumus_dasar' => implode(' | ', $base_weights),
