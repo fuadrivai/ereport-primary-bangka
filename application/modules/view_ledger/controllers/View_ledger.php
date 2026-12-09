@@ -600,7 +600,6 @@ class View_ledger extends CI_Controller {
             }
             $html .= '<th style="min-width:320px;">Step-by-Step Mathematical Calculation</th>';
             $html .= '<th style="width:70px; text-align:center;">Knowledge (NP)</th>';
-            $html .= '<th style="width:70px; text-align:center;">Skills (NK)</th>';
             $html .= '</tr></thead><tbody>';
 
             $no = 1;
@@ -640,10 +639,6 @@ class View_ledger extends CI_Controller {
                 $np_val = (int)$st['np'];
                 $np_badge = ($np_val >= 75) ? 'background:#d1e7dd; color:#0f5132; font-weight:bold;' : 'background:#fff3cd; color:#664d03; font-weight:bold;';
                 $html .= '<td style="text-align:center;"><span class="badge" style="' . $np_badge . ' font-size:12px; padding:3px 6px;">' . $np_val . '</span></td>';
-
-                // NK
-                $nk_val = (int)$st['nk'];
-                $html .= '<td style="text-align:center;"><span class="badge" style="background:#e2e3e5; color:#41464b; font-size:12px; padding:3px 6px;" title="' . htmlspecialchars($st['nk_langkah']) . '">' . ($nk_val > 0 ? $nk_val : '-') . '</span></td>';
 
                 $html .= '</tr>';
             }
