@@ -21,6 +21,7 @@ $escape = function ($value) {
     .islamic-note p { margin: 8px 0; }
     .button { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; padding: 0 22px; color: #fff; background: #9b0000; border-radius: 9px; font-weight: 700; text-decoration: none; }
     .button:hover { background: #780000; }
+    .draft-warning { color: #8a1f11; }
     @media (max-width: 600px) { .card { padding: 32px 20px; border-radius: 14px; } .button { width: 100%; } }
   </style>
 </head>
@@ -28,6 +29,7 @@ $escape = function ($value) {
   <main class="card">
     <div class="check" aria-hidden="true">&check;</div>
     <h1>Survey submitted successfully</h1>
+    <p class="draft-warning" id="draft-warning" role="alert" hidden></p>
     <section class="islamic-note" aria-label="Islamic words of thanks and prayers for our school">
       <strong>Alhamdulillah — All praise is to Allah</strong>
       <p>Jazakumullahu khairan for your valuable feedback and for supporting our school.</p>
@@ -35,5 +37,14 @@ $escape = function ($value) {
     </section>
     <a class="button" href="<?= $escape($report_url); ?>">View report card</a>
   </main>
+  <script>
+    try {
+      sessionStorage.removeItem(<?= json_encode($draft_key, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>);
+    } catch (error) {
+      var warning = document.getElementById('draft-warning');
+      warning.textContent = 'Your survey was submitted, but the browser draft could not be removed. Clear this tab’s browser storage if needed.';
+      warning.hidden = false;
+    }
+  </script>
 </body>
 </html>

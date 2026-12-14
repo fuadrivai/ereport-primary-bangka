@@ -621,6 +621,10 @@ class Stakeholder_survey_model extends CI_Model
                 }
                 $value = (string) (int) $value;
             } elseif ($question['question_type'] === 'RADIO') {
+                if (!ctype_digit($value) || (int) $value < 1) {
+                    $errors[] = 'Invalid radio option.';
+                    continue;
+                }
                 $option = $this->db
                     ->where('id', (int) $value)
                     ->where('question_id', $question_id)

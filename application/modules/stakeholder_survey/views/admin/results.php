@@ -65,7 +65,7 @@
       <?php endforeach; ?>
       <?php if ($result['question']['question_type'] === 'RADIO' && !empty($result['comment_answers'])): ?>
         <h5>
-          <?= htmlspecialchars($result['question']['comment_prompt'], ENT_QUOTES, 'UTF-8'); ?>
+          <?= htmlspecialchars(!empty($result['question']['comment_prompt']) ? $result['question']['comment_prompt'] : 'Comment', ENT_QUOTES, 'UTF-8'); ?>
           <?php if (!empty($result['question']['comment_prompt_indonesian'])): ?>
             <br><small><em><?= htmlspecialchars($result['question']['comment_prompt_indonesian'], ENT_QUOTES, 'UTF-8'); ?></em></small>
           <?php endif; ?>
