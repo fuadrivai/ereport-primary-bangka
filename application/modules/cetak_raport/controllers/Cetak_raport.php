@@ -106,6 +106,28 @@ class Cetak_raport extends CI_Controller
 
     }
 
+    private function _save_report_pdf($path, $content)
+    {
+        $directory = dirname($path);
+        if (!is_dir($directory) || !is_writable($directory)) {
+            return false;
+        }
+
+        $temporary = tempnam($directory, 'rapor-');
+        if ($temporary === false) {
+            return false;
+        }
+
+        if (file_put_contents($temporary, $content) !== strlen($content) || !rename($temporary, $path)) {
+            if (file_exists($temporary) && !unlink($temporary)) {
+                log_message('error', 'Failed to remove temporary report PDF: ' . $temporary);
+            }
+            return false;
+        }
+
+        return true;
+    }
+
     public function sampul1($id_siswa)
     {
         $d['ds'] = $this->db->query("SELECT nama, nis, nisn FROM m_siswa WHERE id = '$id_siswa'")->row_array();
@@ -3181,7 +3203,7 @@ class Cetak_raport extends CI_Controller
         )->row();
 
         if ($rapor) {
-            return false; //kunci
+            return 'already_locked';
         }
 
         $siswa = siswa($id_siswa, $tahun); //get siswa
@@ -3198,11 +3220,8 @@ class Cetak_raport extends CI_Controller
         $jenis_rapor = getJenisRaport($d['det_raport']->id, $siswa->tingkat);
         $r = ($jenis_rapor->nama ?? "") == "K13" ? 2 : 1; // 1. kurmer, 2. k13
 
-        $partsName = explode(" ", $siswa->nama);
-        $namaSiswa = $partsName[0] ;
-
         $d = [
-            "nama" => $namaSiswa,
+            "nama" => $siswa->nama,
             "nis" => $siswa->nis,
             "nisn" => $siswa->nisn,
             "kelas" => $wali_kelas->nmkelas,
@@ -3266,6 +3285,11 @@ class Cetak_raport extends CI_Controller
             $obj_nilai[] = $nilai;
         }
 
+        if (!$this->db->trans_begin()) {
+            log_message('error', 'Failed to start report transaction for student ' . $id_siswa . ', period ' . $tasm);
+            return 'lock_failed';
+        }
+
         $e = $this->db->query("INSERT INTO t_rapor (id_siswa, nama,nis,nisn,kelas,tingkat,semester,tasm,tahun,wali_kelas,kepala_sekolah,
                             tgl_rapor,jenis_rapor,tipe_rapor,sakit,izin,tanpa_ket,catatan_naik_kelas,catatan_ht,capaian_kl1,catatan_kl1,
                             capaian_kl2,catatan_kl2,kkm) VALUES 
@@ -3319,14 +3343,9 @@ class Cetak_raport extends CI_Controller
                     "keterangan" => $val["keterangan"]
                 ];
             }
-            $d['$prestasi'] = $prestasies;
+            $d['prestasi'] = $prestasies;
 
             //insert exschool
-            $exschool = get_exschool($id_siswa, $tasm);
-            foreach ($exschool as $val) {
-                $this->db->query("INSERT INTO t_rapor_exskul (id_rapor,nama,nilai,desk) 
-                            VALUES ($id,'" .  addslashes($val["nama"]) . "','" . $val['nilai'] . "','" . addslashes($val["desk"]) . "')");
-            }//insert exschool
             $exschool = get_exschool($id_siswa, $tasm);
             $exschools = [];
             foreach ($exschool as $val) {
@@ -3346,7 +3365,18 @@ class Cetak_raport extends CI_Controller
                             
             }
             $d['exschool'] = $exschools;
-             
+
+            if (!$this->db->trans_status()) {
+                $this->db->trans_rollback();
+                log_message('error', 'Failed to save report details for student ' . $id_siswa . ', period ' . $tasm);
+                return 'lock_failed';
+            }
+            if (!$this->db->trans_commit()) {
+                $this->db->trans_rollback();
+                log_message('error', 'Failed to commit report for student ' . $id_siswa . ', period ' . $tasm);
+                return 'lock_failed';
+            }
+
             $raporData = ["rapor" => $d];
             $safeName  = $this->_safe($d['nama'] ?? 'SISWA');
             $safeKelas = $this->_safe($d['kelas'] ?? 'KELAS');
@@ -3365,40 +3395,87 @@ class Cetak_raport extends CI_Controller
             $html = ob_get_clean();
             $response =  $this->_generate_remote_pdf($html, $filename);
             if ($response['http_code'] == 200 && $response['pdf_content']) {
-                if (file_exists($pdfPath)) {
-@unlink($pdfPath);
+                if (!$this->_save_report_pdf($pdfPath, $response['pdf_content'])) {
+                    log_message('error', 'Failed to save locked report PDF for student ' . $id_siswa . ', period ' . $tasm);
+                    return 'pdf_failed';
                 }
-                file_put_contents($pdfPath, $response['pdf_content']);
             } else {
-                echo "Failed to generate PDF on remote server. HTTP Code: " . $response['http_code'] . ". cURL Error: " . $response['curl_error'] . "<br>RemoteServer Response: " . $response['pdf_content'];
+                log_message('error', 'Failed to generate locked report PDF for student ' . $id_siswa . ', period ' . $tasm . '. HTTP code: ' . $response['http_code'] . '. cURL error: ' . $response['curl_error']);
+                return 'pdf_failed';
             }
+        } else {
+            $this->db->trans_rollback();
+            log_message('error', 'Failed to lock report for student ' . $id_siswa . ', period ' . $tasm);
+            return 'lock_failed';
         }
 
-        return true;
+        return 'locked';
     }
 
     public function kunci_rapor($id_siswa, $tasm)
     {
         release_session_lock();
-        $this->_process_kunci_rapor($id_siswa, $tasm);
+        $result = $this->_process_kunci_rapor($id_siswa, $tasm);
+        if ($result === 'pdf_failed') {
+            show_error('Rapor sudah terkunci, tetapi PDF gagal dibuat. Buka kembali rapor untuk mencoba membuat PDF.', 500);
+            return;
+        }
+        if ($result === 'lock_failed') {
+            show_error('Rapor gagal dikunci. Silakan coba lagi.', 500);
+            return;
+        }
         redirect('cetak_raport');
     }
 
     public function bulk_kunci_rapor($id_kelas, $tasm)
     {
-        release_session_lock();
-        set_time_limit(0);
-        $ta = substr($tasm, 0, 4);
-
-        $siswa_kelas = $this->db->query("SELECT a.id_siswa
-            FROM t_kelas_siswa a
-            WHERE a.id_kelas = '" . $this->db->escape_str($id_kelas) . "' AND a.ta = '" . $this->db->escape_str($ta) . "'")->result_array();
-
-        foreach ($siswa_kelas as $s) {
-            $this->_process_kunci_rapor($s['id_siswa'], $tasm);
+        if ($this->d['admlevel'] !== 'admin') {
+            show_error('Anda tidak memiliki akses untuk mengunci rapor massal.', 403);
+            return;
         }
 
-        echo "Bulk lock and PDF generation successful for class $id_kelas (".count($siswa_kelas)." students)";
+        if (!ctype_digit((string) $id_kelas) || !preg_match('/^\d{4}[12]$/', $tasm)) {
+            show_error('Kelas atau tahun semester tidak valid.', 400);
+            return;
+        }
+
+        $kelas = $this->db->get_where('m_kelas', array('id' => $id_kelas))->row_array();
+        $periode = $this->db->get_where('tahun', array('tahun' => $tasm))->row_array();
+        if (!$kelas || !$periode) {
+            show_404();
+            return;
+        }
+
+        $siswa_kelas = $this->db->distinct()->select('a.id_siswa, b.nama')
+            ->from('t_kelas_siswa a')
+            ->join('m_siswa b', 'b.id = a.id_siswa')
+            ->where('a.id_kelas', $id_kelas)
+            ->where('a.ta', substr($tasm, 0, 4))
+            ->order_by('b.nama')
+            ->get()->result_array();
+
+        if ($this->input->method() === 'post') {
+            $id_siswa = $this->input->post('id_siswa');
+            $ids = array_column($siswa_kelas, 'id_siswa');
+            if (!ctype_digit((string) $id_siswa) || !in_array($id_siswa, $ids)) {
+                $this->output->set_status_header(400)->set_content_type('application/json')
+                    ->set_output(json_encode(array('status' => 'invalid_student')));
+                return;
+            }
+
+            release_session_lock();
+            set_time_limit(0);
+            $result = $this->_process_kunci_rapor($id_siswa, $tasm);
+            $this->output->set_content_type('application/json')
+                ->set_output(json_encode(array('status' => $result)));
+            return;
+        }
+
+        $this->d['kelas_bulk'] = $kelas;
+        $this->d['tasm_bulk'] = $tasm;
+        $this->d['siswa_bulk'] = $siswa_kelas;
+        $this->d['p'] = 'bulk_kunci_rapor';
+        $this->load->view('template_utama', $this->d);
     }
 
     function hitung_nilai_pengetahuan($table, $id_siswa, $tasm, $siswa)
@@ -3685,6 +3762,22 @@ class Cetak_raport extends CI_Controller
         return preg_replace('/[^a-zA-Z0-9_\-]/', '_', $name);
     }
 
+    private function _restore_truncated_report_name($rapor)
+    {
+        $siswa = $this->db->select('nama')->get_where('m_siswa', array('id' => $rapor->id_siswa))->row();
+        if (!$siswa || $siswa->nama === $rapor->nama) {
+            return false;
+        }
+
+        $parts = explode(' ', $siswa->nama);
+        if ($parts[0] === '' || $parts[0] !== $rapor->nama) {
+            return false;
+        }
+
+        $rapor->nama = $siswa->nama;
+        return true;
+    }
+
     function diknas($id_siswa, $tasm)
     {
         $this->enforce_stakeholder_survey($id_siswa, $tasm, 'FINAL');
@@ -3693,9 +3786,11 @@ class Cetak_raport extends CI_Controller
         $rapor = $this->db->query("SELECT * FROM t_rapor WHERE id_siswa = $id_siswa and tahun = $tahun and semester =$semester and jenis_rapor=2")->row();
         
         if(isset($rapor)){
+            $name_restored = $this->_restore_truncated_report_name($rapor);
             $safeName  = $this->_safe($rapor->nama);
             $safeKelas = $this->_safe($rapor->kelas);
-            $pdfFile = $this->CACHE_BASE . "{$id_siswa}-{$tasm}-{$safeName}-{$safeKelas}.pdf";
+            $nameVersion = $name_restored ? '-full-name-' . substr(hash('sha256', $rapor->nama), 0, 12) : '';
+            $pdfFile = $this->CACHE_BASE . "{$id_siswa}-{$tasm}-{$safeName}-{$safeKelas}{$nameVersion}.pdf";
             
             if (!file_exists($pdfFile)) {
                 require_once $this->HTML2PDF_AUTOLOAD;
@@ -3720,12 +3815,15 @@ class Cetak_raport extends CI_Controller
                 $response =  $this->_generate_remote_pdf($html, basename($pdfFile));
                 
                 if ($response['http_code'] == 200 && $response['pdf_content']) {
-                    if (file_exists($pdfFile)) {
-@unlink($pdfFile);
+                    if (!$this->_save_report_pdf($pdfFile, $response['pdf_content'])) {
+                        log_message('error', 'Failed to save report PDF for student ' . $id_siswa . ', period ' . $tasm);
+                        show_error('PDF rapor gagal disimpan. Silakan coba lagi.', 500);
+                        return;
                     }
-                    file_put_contents($pdfPath, $response['pdf_content']);
                 } else {
-                    echo "Failed to generate PDF on remote server. HTTP Code: " . $response['http_code'] . ". cURL Error: " . $response['curl_error'] . "<br>Remote Server Response: " . $response['pdf_content'];
+                    log_message('error', 'Failed to generate report PDF for student ' . $id_siswa . ', period ' . $tasm . '. HTTP code: ' . $response['http_code'] . '. cURL error: ' . $response['curl_error']);
+                    show_error('PDF rapor gagal dibuat. Silakan coba lagi.', 500);
+                    return;
                 }
             }
             header('Content-Type: application/pdf');
