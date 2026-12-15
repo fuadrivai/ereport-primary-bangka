@@ -1451,7 +1451,8 @@ private function buzz_put_xml($token, $xml) {
         $id_kd = $this->uri->segment(4);
         $jenis = $this->uri->segment(5);
         
-        $id_guru_mapel = $this->session->userdata('id_guru_mapel');
+        $id_guru_mapel_seg = $this->uri->segment(6);
+        $id_guru_mapel = !empty($id_guru_mapel_seg) ? $id_guru_mapel_seg : $this->session->userdata('id_guru_mapel');
         release_session_lock();
 
         $list_data = array();
@@ -1572,13 +1573,23 @@ private function buzz_put_xml($token, $xml) {
         //exit;
         
         if (empty($ambil_nilai)) {
-            $list_data = $this->db->query("SELECT 
-                                        b.id ids, b.nama, 0 nilai
-                                        FROM t_kelas_siswa a 
-                                        INNER JOIN m_siswa b ON a.id_siswa = b.id
-                                        WHERE a.id_kelas = $kelas 
-                                        AND a.ta = '".$this->d['tahun']."'
-                                        ORDER BY b.nama ASC")->result_array();
+            if ($jenis == 'c') {
+                $list_data = $this->db->query("SELECT 
+                                            b.id ids, b.nama, '' AS nilai, '' AS nilai_mid
+                                            FROM t_kelas_siswa a 
+                                            INNER JOIN m_siswa b ON a.id_siswa = b.id
+                                            WHERE a.id_kelas = $kelas 
+                                            AND a.ta = '".$this->d['tahun']."'
+                                            ORDER BY b.nama ASC")->result_array();
+            } else {
+                $list_data = $this->db->query("SELECT 
+                                            b.id ids, b.nama, 0 nilai
+                                            FROM t_kelas_siswa a 
+                                            INNER JOIN m_siswa b ON a.id_siswa = b.id
+                                            WHERE a.id_kelas = $kelas 
+                                            AND a.ta = '".$this->d['tahun']."'
+                                            ORDER BY b.nama ASC")->result_array();
+            }
             $d['sik_endi'] = "belum ada";
         } else {
             $list_data = $ambil_nilai;
@@ -1592,6 +1603,57 @@ private function buzz_put_xml($token, $xml) {
         $d['data'] = $list_data;
         j($d);
     }
+    /**
+     * Normalize UTF-8 punctuation/transliteration and strip unsupported characters
+     * so notes save safely into latin1 columns under MySQL strict mode.
+     */
+    private function _sanitize_catatan_latin1($text) {
+        if ($text === null) {
+            return '';
+        }
+        $text = (string) $text;
+        $map = array(
+            "\xC2\xA0" => ' ',
+            "\xE2\x80\x8B" => '',
+            "\xE2\x80\x8C" => '',
+            "\xE2\x80\x8D" => '',
+            "\xEF\xBB\xBF" => '',
+            'ā' => 'a', 'Ā' => 'A',
+            'ī' => 'i', 'Ī' => 'I',
+            'ū' => 'u', 'Ū' => 'U',
+            'ē' => 'e', 'Ē' => 'E',
+            'ō' => 'o', 'Ō' => 'O',
+            'ḥ' => 'h', 'Ḥ' => 'H',
+            'ṣ' => 's', 'Ṣ' => 'S',
+            'ḍ' => 'd', 'Ḍ' => 'D',
+            'ṭ' => 't', 'Ṭ' => 'T',
+            'ẓ' => 'z', 'Ẓ' => 'Z',
+            'ġ' => 'g', 'Ġ' => 'G',
+            'ś' => 's', 'Ś' => 'S',
+            'ż' => 'z', 'Ż' => 'Z',
+            '’' => "'", '‘' => "'", '‛' => "'", '′' => "'",
+            '“' => '"', '”' => '"', '„' => '"', '″' => '"',
+            '–' => '-', '—' => '-', '−' => '-',
+            '…' => '...',
+            '•' => '-',
+        );
+        $text = strtr($text, $map);
+
+        if (function_exists('iconv')) {
+            $cp1252 = @iconv('UTF-8', 'Windows-1252//TRANSLIT//IGNORE', $text);
+            if ($cp1252 === false) {
+                $cp1252 = @iconv('UTF-8', 'Windows-1252//IGNORE', $text);
+            }
+            if ($cp1252 !== false) {
+                $utf8 = @iconv('Windows-1252', 'UTF-8//IGNORE', $cp1252);
+                if ($utf8 !== false) {
+                    return $utf8;
+                }
+            }
+        }
+        return preg_replace('/[^\x09\x0A\x0D\x20-\x7E\x{00A0}-\x{00FF}]/u', '', $text);
+    }
+
     public function simpan_nilai() {
         release_session_lock();
         $p = $this->input->post();
@@ -1599,19 +1661,42 @@ private function buzz_put_xml($token, $xml) {
         $i = 0;
         
         $queri = array();
+
+        if (empty($p['nilai']) || !is_array($p['nilai'])) {
+            j(array('status' => 'gagal', 'data' => 'Tidak ada data yang dikirim.'));
+            return;
+        }
         
         foreach ($p['nilai'] as $s) {
             if ($p['jenis'] == 'c'){
-                $cek = $this->db->query("SELECT id FROM t_nilai WHERE id_guru_mapel = '".$p['id_guru_mapel']."' AND id_mapel_kd = '".$p['id_mapel_kd']."' AND id_siswa = '".$p['id_siswa'][$i]."' AND jenis = '".$p['jenis']."' AND tasm = '".$this->d['tasm']."'")->num_rows();
-                //$queri[] = $this->db->last_query();
-                //exit;
-                if ($cek > 0) {
+                $catatan_final = $this->_sanitize_catatan_latin1($s);
+                $catatan_mid_raw = isset($p['nilai_mid'][$i]) ? $p['nilai_mid'][$i] : '';
+                $catatan_mid = $this->_sanitize_catatan_latin1($catatan_mid_raw);
+                $id_siswa = isset($p['id_siswa'][$i]) ? (int) $p['id_siswa'][$i] : 0;
+                $id_guru_mapel = (int) $p['id_guru_mapel'];
+                $id_mapel_kd = (int) $p['id_mapel_kd'];
+
+                $existing = $this->db->query(
+                    "SELECT id FROM t_nilai WHERE id_guru_mapel = ? AND id_siswa = ? AND jenis = 'c' AND tasm = ? LIMIT 1",
+                    array($id_guru_mapel, $id_siswa, $this->d['tasm'])
+                )->row_array();
+
+                if (!empty($existing)) {
                     $jumlah_sudah ++;
-                    $this->db->query("UPDATE t_nilai SET catatan = '".$this->db->escape_str($s)."', catatan_mid = '".$this->db->escape_str($p['nilai_mid'][$i])."' WHERE id_guru_mapel = '".$p['id_guru_mapel']."' AND id_mapel_kd = '".$p['id_mapel_kd']."' AND id_siswa = '".$p['id_siswa'][$i]."' AND jenis = '".$p['jenis']."'");
-                    //$queri[] = "update";
+                    $ok = $this->db->query(
+                        "UPDATE t_nilai SET catatan = CONVERT(? USING latin1), catatan_mid = CONVERT(? USING latin1) WHERE id = ?",
+                        array($catatan_final, $catatan_mid, (int) $existing['id'])
+                    );
                 } else {
-                    $this->db->query("INSERT INTO t_nilai (tasm,jenis, id_guru_mapel, id_mapel_kd, id_siswa, catatan, catatan_mid) VALUES ('".$this->d['tasm']."', '".$p['jenis']."', '".$p['id_guru_mapel']."', '".$p['id_mapel_kd']."', '".$p['id_siswa'][$i]."', '".$this->db->escape_str($s)."', '".$this->db->escape_str($p['nilai_mid'][$i])."')");
-                    //$queri[] = "add";
+                    $ok = $this->db->query(
+                        "INSERT INTO t_nilai (tasm, jenis, id_guru_mapel, id_mapel_kd, id_siswa, nilai, catatan, catatan_mid) VALUES (?, 'c', ?, ?, ?, 0, CONVERT(? USING latin1), CONVERT(? USING latin1))",
+                        array($this->d['tasm'], $id_guru_mapel, $id_mapel_kd, $id_siswa, $catatan_final, $catatan_mid)
+                    );
+                }
+                if (!$ok) {
+                    $err = $this->db->error();
+                    j(array('status' => 'gagal', 'data' => 'Gagal menyimpan catatan: ' . (!empty($err['message']) ? $err['message'] : 'Database error')));
+                    return;
                 }
             }else{
                 $cek = $this->db->query("SELECT id FROM t_nilai WHERE id_guru_mapel = '".$p['id_guru_mapel']."' AND id_mapel_kd = '".$p['id_mapel_kd']."' AND id_siswa = '".$p['id_siswa'][$i]."' AND jenis = '".$p['jenis']."' AND tasm = '".$this->d['tasm']."'")->num_rows();

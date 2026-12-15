@@ -171,6 +171,7 @@
     
             $.ajax({
                 type: "POST",
+                dataType: "json",
                 data: data,
                 url: base_url+"<?php echo $url; ?>/simpan_nilai",
                 beforeSend: function(){
@@ -185,11 +186,26 @@
                         noti("success", r.data);
                         pagination("datatabel", base_url+"data_guru/datatable", []);
                     }
+                },
+                error: function(xhr, status, err) {
+                    $("#tbSimpan").attr("disabled", false);
+                    noti("danger", "Gagal menyimpan data: " + (err || status));
                 }
             });
             return false;
         });
     });
+    function escapeHtml(text) {
+        if (text === null || text === undefined || text === 'undefined') {
+            return '';
+        }
+        return String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
     function view_kd(id, kelas, jenis='h') {
         
         if (id == 0 && kelas == 0) {
@@ -199,14 +215,14 @@
             $("#jenis").val(jenis);
             
             $("#load_nilai").html("Loading...");
-            $.getJSON(base_url+"<?php echo $url; ?>/ambil_siswa/"+kelas+"/"+id+"/"+jenis, function(data) {
+            $.getJSON(base_url+"<?php echo $url; ?>/ambil_siswa/"+kelas+"/"+id+"/"+jenis+"/"+id_guru_mapel, function(data) {
                 $("#load_nilai").show('slow');
                 
                 if (jenis == 'c'){
                     html = '<table class="table table-condensed table-bordered table-hover"><thead><tr><th width="5%">No</th><th width="15%">Nama</th><th width="35%">Catatan Mid</th><th width="35%">Catatan Final</th></tr></thead><tbody>';
                     var i = 1;
                     $.each(data.data, function(k, v) {
-                        html += '<tr><td>'+i+'</td><td>'+v.nama+'</td><td><input name="id_siswa[]" type="hidden" value="'+v.ids+'"><textarea name="nilai_mid[]" class="form-control input-sm" value="'+v.nilai_mid+'">'+v.nilai_mid+'</textarea></td><td><textarea name="nilai[]" class="form-control input-sm" value="'+v.nilai+'">'+v.nilai+'</textarea></td></tr>';
+                        html += '<tr><td>'+i+'</td><td>'+escapeHtml(v.nama)+'</td><td><input name="id_siswa[]" type="hidden" value="'+escapeHtml(v.ids)+'"><textarea name="nilai_mid[]" class="form-control input-sm">'+escapeHtml(v.nilai_mid)+'</textarea></td><td><textarea name="nilai[]" class="form-control input-sm">'+escapeHtml(v.nilai)+'</textarea></td></tr>';
                         i++;
                     });
                     html += '</tbody></table><p><button type="submit" class="btn btn-success" id="tbSimpan"><i class="fa fa-check"></i> Save</button> &nbsp; <a href="#" class="btn btn-warning" onclick="return view_kd(0, 0);"><i class="fa fa-minus-circle"></i> Cancel</a></p>';
