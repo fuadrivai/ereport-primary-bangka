@@ -1069,11 +1069,14 @@ class Cetak_raport extends CI_Controller
             }
         }
 
-        $kkm = array_unique($array_kkm);
-        $d['kkm'] = '';
-        foreach ($kkm as $kkmm) {
-            $rentang = round(((100 - $kkmm) / 3), 0);
-            $d['kkm'] .= '
+        if ($tingkat == 1) {
+            $d['kkm'] = $this->load->view('kkm_tingkat_1', array(), TRUE);
+        } else {
+            $kkm = array_unique($array_kkm);
+            $d['kkm'] = '';
+            foreach ($kkm as $kkmm) {
+                $rentang = round(((100 - $kkmm) / 3), 0);
+                $d['kkm'] .= '
             <tr>
                 <td colspan="2">' . $kkmm . '</td>
                 <td colspan="2">0 - ' . ($kkmm - 1) . '</td>
@@ -1081,7 +1084,8 @@ class Cetak_raport extends CI_Controller
                 <td colspan="2">' . ($kkmm + ($rentang * 1) + 1) . ' - ' . ($kkmm + ($rentang * 2)) . '</td>
                 <td colspan="2">' . ($kkmm + ($rentang * 2) + 1) . ' - 100</td>
             </tr>';
-            $d['kkm'] = $d['kkm'];
+                $d['kkm'] = $d['kkm'];
+            }
         }
         //echo var_dump($array1);
 

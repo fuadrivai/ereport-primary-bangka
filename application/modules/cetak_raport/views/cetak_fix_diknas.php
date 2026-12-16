@@ -312,6 +312,9 @@
                 </tr>
             </thead>
             <tbody style="text-align:center;">
+                <?php if ($tingkat == 1) { ?>
+                    <?php $this->load->view('kkm_tingkat_1'); ?>
+                <?php } else { ?>
                 <?php $kkms = explode(",", $kkm) ?>
                 <?php foreach ($kkms as $val) { ?>
                     <?php $rentang = round(((100 - $val) / 3), 0); ?>
@@ -322,6 +325,7 @@
                         <td colspan="2"> <?= ($val + ($rentang * 1) + 1) ?> - <?= ($val + ($rentang * 2)) ?> </td>
                         <td colspan="2"> <?= ($val + ($rentang * 2) + 1) ?> - 100</td>
                     </tr>
+                <?php } ?>
                 <?php } ?>
             </tbody>
         </table>
